@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>追更清单 · 放映排期与投递记录</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="mast-brand">
+        <p class="kicker">CINEMA WATCH · 放映排期</p>
+        <h1>追更清单</h1>
+        <p class="sub">微博实时流搜索 · 夸克自动保存</p>
+      </div>
+      <div class="mast-meta">
+        <span id="scheduler-pill" class="pill off" role="status">调度未启动</span>
+        <div class="clock-block">
+          <span class="micro">当前时间</span>
+          <span id="clock" class="clock">—</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="flashes" id="flashes" role="status" aria-live="polite"></div>
+
+  <main class="layout">
+    <aside class="col-left">
+      <section class="card form-card" aria-labelledby="form-title">
+        <div class="card-head">
+          <h2 id="form-title">添加追更</h2>
+        </div>
+        <form id="item-form">
+          <div class="field">
+            <label for="field-name">名称</label>
+            <input id="field-name" name="name" required maxlength="60"
+                   placeholder="例如：喜人奇妙夜3" autocomplete="off">
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="field-type">类型</label>
+              <div class="select-wrap">
+                <select id="field-type" name="type">
+                  <option value="综艺">综艺</option>
+                  <option value="剧集">剧集</option>
+                  <option value="电影">电影</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="field-weekday">星期</label>
+              <div class="select-wrap">
+                <select id="field-weekday" name="weekday">
+                  <option value="1">周一</option>
+                  <option value="2">周二</option>
+                  <option value="3">周三</option>
+                  <option value="4">周四</option>
+                  <option value="5">周五</option>
+                  <option value="6">周六</option>
+                  <option value="7">周日</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="field-time">更新时间</label>
+              <input type="time" id="field-time" name="time" value="20:00" class="mono">
+            </div>
+            <div class="field">
+              <label for="field-suffix">关键词后缀</label>
+              <input id="field-suffix" name="suffix" maxlength="20"
+                     placeholder="默认 4K夸克" class="mono" autocomplete="off">
+            </div>
+          </div>
+          <div class="check">
+            <input type="checkbox" id="field-enabled" name="enabled" checked>
+            <label for="field-enabled">启用此条目</label>
+          </div>
+          <div class="actions">
+            <button class="btn primary" type="submit" id="submit-btn">添加</button>
+            <button class="btn ghost" type="button" id="cancel-edit" hidden>取消</button>
+          </div>
+        </form>
+        <p class="hint">关键词 = 名称 + 后缀；实时流无结果时自动降级为「名称 夸克」「名称」。</p>
+      </section>
+
+      <section class="card settings-card" aria-labelledby="settings-title">
+        <div class="card-head">
+          <h2 id="settings-title">夸克设置</h2>
+          <span id="quark-status" class="stamp off">未配置</span>
+        </div>
+        <form id="settings-form">
+          <div class="field">
+            <label for="field-cookie">夸克 Cookie</label>
+            <input type="password" id="field-cookie" name="cookie" class="mono"
+                   placeholder="粘贴 pan.quark.cn 的 Cookie" autocomplete="off">
+          </div>
+          <div class="actions">
+            <button class="btn" type="submit">保存 Cookie</button>
+          </div>
+        </form>
+        <p class="scope-line">操作目录：<span id="scope-folder" class="mono">watching</span></p>
+        <p class="scope-warning" id="scope-warning" role="alert" hidden></p>
+        <p class="hint">只有该目录下的文件会被新建、重命名或删除。Cookie 只保存在服务端；环境变量 QUARK_COOKIE 优先。</p>
+      </section>
+    </aside>
+
+    <section class="card list-card" aria-labelledby="list-title">
+      <div class="card-head">
+        <h2 id="list-title">清单</h2>
+        <span class="count" id="item-count">0</span>
+      </div>
+      <div class="table-wrap" id="items-wrap" hidden>
+        <table class="data-table items-table">
+          <caption class="sr-only">追更清单：名称、类型、更新时间、关键词、下次窗口、状态与操作</caption>
+          <thead>
+            <tr>
+              <th scope="col">名称</th>
+              <th scope="col">类型</th>
+              <th scope="col">更新</th>
+              <th scope="col">关键词</th>
+              <th scope="col">下次窗口</th>
+              <th scope="col">状态</th>
+              <th scope="col" class="right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="items-body"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="items-empty">
+        <p class="empty-kicker">LIST · EMPTY</p>
+        <p class="empty-title">清单还是空的</p>
+        <p class="empty-body">写下节目名称和每周更新时间，到点会自动去微博实时流里找资源，命中的夸克链接记进下面的运行日志。</p>
+        <button type="button" class="btn tiny" id="empty-focus">去写第一条</button>
+      </div>
+    </section>
+
+    <section class="card runs-card" aria-labelledby="runs-title">
+      <div class="card-head">
+        <h2 id="runs-title">最近运行</h2>
+      </div>
+      <div class="table-wrap" id="runs-wrap" hidden>
+        <table class="data-table runs-table">
+          <caption class="sr-only">最近运行记录：时间、条目、关键词、状态与链接</caption>
+          <thead>
+            <tr>
+              <th scope="col">时间</th>
+              <th scope="col">条目</th>
+              <th scope="col">关键词</th>
+              <th scope="col">状态</th>
+              <th scope="col">链接</th>
+            </tr>
+          </thead>
+          <tbody id="runs-body"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="runs-empty">
+        <p class="empty-kicker">LOG · EMPTY</p>
+        <p class="empty-title">还没有运行记录</p>
+        <p class="empty-body">在清单里点一次「立即搜索」，这里会按时间倒序留下每一次搜索的结果、状态和链接。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="foot-inner">
+      <span>数据文件 · $TMPDIR/cinema-watch/state.json</span>
+      <span>零依赖 Node.js · 本机运行</span>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

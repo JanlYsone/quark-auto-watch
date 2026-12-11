@@ -1,0 +1,15 @@
+{
+  "name": "cinema-watch-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "追更节目资源自动搜索：微博实时流 + 夸克网盘保存（零依赖 Node.js 版）",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {}
+}
