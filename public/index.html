@@ -50,29 +50,25 @@
               </div>
             </div>
             <div class="field">
-              <label for="field-weekday">星期</label>
-              <div class="select-wrap">
-                <select id="field-weekday" name="weekday">
-                  <option value="1">周一</option>
-                  <option value="2">周二</option>
-                  <option value="3">周三</option>
-                  <option value="4">周四</option>
-                  <option value="5">周五</option>
-                  <option value="6">周六</option>
-                  <option value="7">周日</option>
-                </select>
-              </div>
-            </div>
-          </div>
-          <div class="row2">
-            <div class="field">
               <label for="field-time">更新时间</label>
               <input type="time" id="field-time" name="time" value="20:00" class="mono">
             </div>
-            <div class="field">
-              <label for="field-suffix">关键词后缀</label>
-              <input id="field-suffix" name="suffix" maxlength="20"
-                     placeholder="默认 4K夸克" class="mono" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="field-suffix">关键词后缀</label>
+            <input id="field-suffix" name="suffix" maxlength="20"
+                   placeholder="默认 4K夸克" class="mono" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>更新日（可多选）</label>
+            <div class="weekday-picks" id="field-weekdays">
+              <label><input type="checkbox" value="1"><span>周一</span></label>
+              <label><input type="checkbox" value="2"><span>周二</span></label>
+              <label><input type="checkbox" value="3"><span>周三</span></label>
+              <label><input type="checkbox" value="4"><span>周四</span></label>
+              <label><input type="checkbox" value="5"><span>周五</span></label>
+              <label><input type="checkbox" value="6"><span>周六</span></label>
+              <label><input type="checkbox" value="7"><span>周日</span></label>
             </div>
           </div>
           <div class="check">
@@ -167,7 +163,7 @@
 
   <footer>
     <div class="foot-inner">
-      <span>数据文件 · $TMPDIR/cinema-watch/state.json</span>
+      <span>数据存储 · 本地文件或 Upstash Redis</span>
       <span>零依赖 Node.js · 本机运行</span>
     </div>
   </footer>

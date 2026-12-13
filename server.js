@@ -6,6 +6,7 @@
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 
 const stateStore = require('./lib/state');
 const {
@@ -84,13 +85,14 @@ function config() {
 }
 
 function serializeItem(item, cfg, state, ms) {
-  const entry = state.dedupe[item.name] || {};
+  const entry = state.dedupe[item.id] || {};
   const upcoming = scheduler.nextWindow(item, ms);
   return {
+    id: item.id,
     name: item.name,
     type: item.type,
-    weekday: item.weekday,
-    weekdayName: WEEKDAY_NAMES[item.weekday - 1] || '',
+    weekdays: item.weekdays,
+    weekdayName: item.weekdays.map((day) => WEEKDAY_NAMES[day - 1] || '').join('、'),
     time: item.time,
     suffix: item.suffix,
     enabled: item.enabled,
@@ -134,12 +136,18 @@ async function upsertItem(req, res) {
     return;
   }
 
-  let weekday;
+  let weekdays;
   let timeText;
   try {
-    const rawWeekday = (body.weekday === undefined || body.weekday === null
-      || String(body.weekday).trim() === '') ? 1 : body.weekday;
-    weekday = parseWeekday(rawWeekday);
+    const rawList = Array.isArray(body.weekdays)
+      ? body.weekdays
+      : (body.weekday === undefined || body.weekday === null
+        || String(body.weekday).trim() === '') ? [1] : [body.weekday];
+    weekdays = [...new Set(rawList.map((value) => parseWeekday(value)))].sort((a, b) => a - b);
+    if (!weekdays.length) {
+      sendJson(res, 400, { error: '至少选择一个星期' });
+      return;
+    }
     timeText = String(body.time || '20:00').trim();
     parseTime(timeText);
   } catch (err) {
@@ -150,21 +158,25 @@ async function upsertItem(req, res) {
   const state = stateStore.current();
   const suffix = String(body.suffix || '').trim();
   const enabled = body.enabled === undefined ? true : Boolean(body.enabled);
-  const existing = state.items.find((item) => item.name === name);
+  const existing = body.id
+    ? state.items.find((item) => item.id === String(body.id))
+    : null;
 
   let item;
   if (existing) {
+    existing.name = name;
     if (body.type) existing.type = String(body.type);
-    existing.weekday = weekday;
+    existing.weekdays = weekdays;
     existing.time = timeText;
     existing.suffix = suffix;
     existing.enabled = enabled;
     item = existing;
   } else {
     item = {
+      id: randomUUID(),
       name,
       type: String(body.type || '综艺'),
-      weekday,
+      weekdays,
       time: timeText,
       suffix,
       enabled,
@@ -176,11 +188,11 @@ async function upsertItem(req, res) {
   sendJson(res, 200, { ok: true, item: serializeItem(item, config(), state, nowMs()) });
 }
 
-async function toggleItem(res, name) {
+async function toggleItem(res, id) {
   const state = stateStore.current();
-  const item = state.items.find((entry) => entry.name === name);
+  const item = state.items.find((entry) => entry.id === id);
   if (!item) {
-    sendJson(res, 404, { error: `未找到条目：${name}` });
+    sendJson(res, 404, { error: `未找到条目：${id}` });
     return;
   }
   item.enabled = !item.enabled;
@@ -188,23 +200,24 @@ async function toggleItem(res, name) {
   sendJson(res, 200, { ok: true, item: serializeItem(item, config(), state, nowMs()) });
 }
 
-async function deleteItem(res, name) {
+async function deleteItem(res, id) {
   const state = stateStore.current();
-  const before = state.items.length;
-  state.items = state.items.filter((entry) => entry.name !== name);
-  if (state.items.length === before) {
-    sendJson(res, 404, { error: `未找到条目：${name}` });
+  const item = state.items.find((entry) => entry.id === id);
+  if (!item) {
+    sendJson(res, 404, { error: `未找到条目：${id}` });
     return;
   }
+  state.items = state.items.filter((entry) => entry.id !== id);
+  delete state.dedupe[id];
   await stateStore.persist();
-  sendJson(res, 200, { ok: true, name });
+  sendJson(res, 200, { ok: true, id, name: item.name });
 }
 
-async function runItem(res, name) {
+async function runItem(res, id) {
   const state = stateStore.current();
-  const item = state.items.find((entry) => entry.name === name);
+  const item = state.items.find((entry) => entry.id === id);
   if (!item) {
-    sendJson(res, 404, { error: `未找到条目：${name}` });
+    sendJson(res, 404, { error: `未找到条目：${id}` });
     return;
   }
 
@@ -213,14 +226,14 @@ async function runItem(res, name) {
   try {
     record = await runSearch(itemKeyword(item, cfg.search.keywordSuffix), cfg, {
       save: true,
-      baseName: name,
+      baseName: item.name,
     });
   } catch (err) {
     log(`执行失败：${(err && err.message) || err}`);
     sendJson(res, 500, { error: String((err && err.message) || err) });
     return;
   }
-  record.name = name;
+  record.name = item.name;
   stateStore.appendRun(record);
   await stateStore.persist();
   sendJson(res, 200, record);
@@ -304,11 +317,11 @@ async function handle(req, res) {
 
   const action = /^\/api\/items\/([^/]+)\/(toggle|run)$/.exec(pathname);
   if (action && method === 'POST') {
-    const name = action[1];
+    const id = action[1];
     if (action[2] === 'toggle') {
-      await toggleItem(res, name);
+      await toggleItem(res, id);
     } else {
-      await runItem(res, name);
+      await runItem(res, id);
     }
     return;
   }
@@ -369,7 +382,7 @@ async function runSchedulerTick() {
 
 async function main() {
   await stateStore.init();
-  log(`状态文件：${stateStore.STATE_PATH}`);
+  log(`状态存储：${stateStore.USE_REDIS ? 'Upstash Redis' : stateStore.STATE_PATH}`);
 
   const server = http.createServer((req, res) => {
     handle(req, res).catch((err) => {

@@ -19,8 +19,8 @@ const WARN_STATUSES = new Set(['no_results', 'no_quark', 'no_link']);
 
 const el = (id) => document.getElementById(id);
 
-let itemsByName = new Map();
-let editingName = '';
+let itemsById = new Map();
+let editingId = '';
 
 function escapeHtml(value) {
   return String(value === undefined || value === null ? '' : value)
@@ -78,14 +78,16 @@ function itemStatus(item) {
 }
 
 function renderItems(items) {
-  itemsByName = new Map(items.map((item) => [item.name, item]));
+  itemsById = new Map(items.map((item) => [item.id, item]));
   el('item-count').textContent = String(items.length);
   el('items-wrap').hidden = items.length === 0;
   el('items-empty').hidden = items.length > 0;
 
   el('items-body').innerHTML = items.map((item) => {
     const name = escapeHtml(item.name);
-    const weekday = escapeHtml(item.weekdayName || WEEKDAY_NAMES[item.weekday - 1] || '');
+    const id = escapeHtml(item.id);
+    const weekday = escapeHtml(item.weekdayName || (item.weekdays || [])
+      .map((day) => WEEKDAY_NAMES[day - 1] || '').join('、'));
     return `
       <tr class="${item.enabled ? '' : 'disabled'}">
         <td class="cell-name"><span class="name">${name}</span></td>
@@ -95,10 +97,10 @@ function renderItems(items) {
         <td class="mono">${item.nextWindow ? escapeHtml(item.nextWindow) : '—'}</td>
         <td>${itemStatus(item)}</td>
         <td class="right actions-cell">
-          <button class="btn tiny" data-action="run" data-name="${name}">立即搜索</button>
-          <button class="btn tiny" data-action="edit" data-name="${name}">编辑</button>
-          <button class="btn tiny" data-action="toggle" data-name="${name}">${item.enabled ? '停用' : '启用'}</button>
-          <button class="btn tiny danger" data-action="delete" data-name="${name}">删除</button>
+          <button class="btn tiny" data-action="run" data-id="${id}">立即搜索</button>
+          <button class="btn tiny" data-action="edit" data-id="${id}">编辑</button>
+          <button class="btn tiny" data-action="toggle" data-id="${id}">${item.enabled ? '停用' : '启用'}</button>
+          <button class="btn tiny danger" data-action="delete" data-id="${id}">删除</button>
         </td>
       </tr>`;
   }).join('');
@@ -157,23 +159,42 @@ async function refresh() {
   renderState(await api('GET', '/api/state'));
 }
 
+function weekdayInputs() {
+  return [...el('field-weekdays').querySelectorAll('input[type="checkbox"]')];
+}
+
+function checkedWeekdays() {
+  return weekdayInputs()
+    .filter((input) => input.checked)
+    .map((input) => Number(input.value))
+    .sort((left, right) => left - right);
+}
+
+function setWeekdays(days) {
+  const picked = new Set(days);
+  for (const input of weekdayInputs()) {
+    input.checked = picked.has(Number(input.value));
+  }
+}
+
 function resetForm() {
-  editingName = '';
+  editingId = '';
   el('item-form').reset();
   el('field-time').value = '20:00';
   el('field-enabled').checked = true;
+  setWeekdays([1]);
   el('form-title').textContent = '添加追更';
   el('submit-btn').textContent = '添加';
   el('cancel-edit').hidden = true;
 }
 
-function startEdit(name) {
-  const item = itemsByName.get(name);
+function startEdit(id) {
+  const item = itemsById.get(id);
   if (!item) return;
-  editingName = name;
+  editingId = id;
   el('field-name').value = item.name;
   el('field-type').value = item.type;
-  el('field-weekday').value = String(item.weekday);
+  setWeekdays(item.weekdays || [item.weekday] || [1]);
   el('field-time').value = item.time;
   el('field-suffix').value = item.suffix || '';
   el('field-enabled').checked = Boolean(item.enabled);
@@ -184,22 +205,24 @@ function startEdit(name) {
 }
 
 async function handleAction(button) {
-  const name = button.dataset.name;
+  const id = button.dataset.id;
   const action = button.dataset.action;
+  const item = itemsById.get(id) || {};
+  const name = item.name || '';
 
   if (action === 'edit') {
-    startEdit(name);
+    startEdit(id);
     return;
   }
 
   try {
     if (action === 'delete') {
       if (!window.confirm(`确定删除 ${name} 吗？`)) return;
-      await api('DELETE', `/api/items/${encodeURIComponent(name)}`);
+      await api('DELETE', `/api/items/${encodeURIComponent(id)}`);
       flash(`已删除：${name}`, 'ok');
-      if (editingName === name) resetForm();
+      if (editingId === id) resetForm();
     } else if (action === 'toggle') {
-      const data = await api('POST', `/api/items/${encodeURIComponent(name)}/toggle`);
+      const data = await api('POST', `/api/items/${encodeURIComponent(id)}/toggle`);
       flash(`${name} 已${data.item.enabled ? '启用' : '停用'}`, 'ok');
     } else if (action === 'run') {
       const original = button.textContent;
@@ -207,7 +230,7 @@ async function handleAction(button) {
       button.setAttribute('aria-busy', 'true');
       button.textContent = '搜索中…';
       try {
-        const record = await api('POST', `/api/items/${encodeURIComponent(name)}/run`);
+        const record = await api('POST', `/api/items/${encodeURIComponent(id)}/run`);
         const status = STATUS_TEXT[record.status] || record.status;
         let message = `${name}：${status}`;
         if (record.link) message += ` · ${record.link}`;
@@ -236,17 +259,23 @@ el('empty-focus').addEventListener('click', () => {
 
 el('item-form').addEventListener('submit', async (event) => {
   event.preventDefault();
+  const weekdays = checkedWeekdays();
+  if (!weekdays.length) {
+    flash('请至少选择一个更新日', 'error');
+    return;
+  }
   const payload = {
     name: el('field-name').value.trim(),
     type: el('field-type').value,
-    weekday: Number(el('field-weekday').value),
+    weekdays,
     time: el('field-time').value || '20:00',
     suffix: el('field-suffix').value.trim(),
     enabled: el('field-enabled').checked,
   };
+  if (editingId) payload.id = editingId;
   try {
     await api('POST', '/api/items', payload);
-    flash(editingName ? `已更新：${payload.name}` : `已添加：${payload.name}`, 'ok');
+    flash(editingId ? `已更新：${payload.name}` : `已添加：${payload.name}`, 'ok');
     resetForm();
     await refresh();
   } catch (err) {
