@@ -72,7 +72,7 @@ function flash(message, kind) {
 function itemStatus(item) {
   if (!item.enabled) return '<span class="stamp off">已停用</span>';
   if (item.lastLink) {
-    return `<a class="stamp live" href="${escapeHtml(item.lastLink)}" target="_blank" rel="noopener">已有链接</a>`;
+    return `<a class="stamp live" href="${escapeHtml(item.lastLink)}" target="_blank" rel="noopener">最近命中</a>`;
   }
   return '<span class="stamp wait">等待窗口</span>';
 }
