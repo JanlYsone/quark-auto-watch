@@ -60,6 +60,11 @@
                    placeholder="默认 4K夸克" class="mono" autocomplete="off">
           </div>
           <div class="field">
+            <label for="field-derivatives">衍生节目</label>
+            <input id="field-derivatives" name="derivatives" maxlength="120"
+                   placeholder="可选，逗号分隔，如：喜脑王,课间游戏" autocomplete="off">
+          </div>
+          <div class="field">
             <label>更新日（可多选）</label>
             <div class="weekday-picks" id="field-weekdays">
               <label><input type="checkbox" value="1"><span>周一</span></label>
@@ -80,7 +85,7 @@
             <button class="btn ghost" type="button" id="cancel-edit" hidden>取消</button>
           </div>
         </form>
-        <p class="hint">关键词 = 名称 + 后缀；实时流无结果时自动降级为「名称 夸克」「名称」。</p>
+        <p class="hint">关键词 = 名称 + 后缀；实时流无结果时自动降级为「名称 夸克」「名称」。衍生节目会在命中的同一条分享里按名称匹配，和正期一起各存最新一期。</p>
       </section>
 
       <section class="card settings-card" aria-labelledby="settings-title">

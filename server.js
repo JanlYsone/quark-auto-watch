@@ -10,7 +10,7 @@ const { randomUUID } = require('node:crypto');
 
 const stateStore = require('./lib/state');
 const {
-  WEEKDAY_NAMES, createConfig, parseTime, parseWeekday, itemKeyword,
+  WEEKDAY_NAMES, createConfig, parseTime, parseWeekday, parseDerivatives, itemKeyword,
 } = require('./lib/config');
 const { runSearch, searchOnly } = require('./lib/pipeline');
 const { QuarkClient } = require('./lib/quark');
@@ -95,6 +95,7 @@ function serializeItem(item, cfg, state, ms) {
     weekdayName: item.weekdays.map((day) => WEEKDAY_NAMES[day - 1] || '').join('、'),
     time: item.time,
     suffix: item.suffix,
+    derivatives: item.derivatives || [],
     enabled: item.enabled,
     keyword: itemKeyword(item, cfg.search.keywordSuffix),
     nextWindow: upcoming ? formatMinute(upcoming) : null,
@@ -157,6 +158,7 @@ async function upsertItem(req, res) {
 
   const state = stateStore.current();
   const suffix = String(body.suffix || '').trim();
+  const derivatives = parseDerivatives(body.derivatives);
   const enabled = body.enabled === undefined ? true : Boolean(body.enabled);
   const existing = body.id
     ? state.items.find((item) => item.id === String(body.id))
@@ -169,6 +171,7 @@ async function upsertItem(req, res) {
     existing.weekdays = weekdays;
     existing.time = timeText;
     existing.suffix = suffix;
+    existing.derivatives = derivatives;
     existing.enabled = enabled;
     item = existing;
   } else {
@@ -179,6 +182,7 @@ async function upsertItem(req, res) {
       weekdays,
       time: timeText,
       suffix,
+      derivatives,
       enabled,
     };
     state.items.push(item);
@@ -227,6 +231,7 @@ async function runItem(res, id) {
     record = await runSearch(itemKeyword(item, cfg.search.keywordSuffix), cfg, {
       save: true,
       baseName: item.name,
+      derivatives: item.derivatives || [],
     });
   } catch (err) {
     log(`执行失败：${(err && err.message) || err}`);

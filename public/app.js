@@ -88,12 +88,14 @@ function renderItems(items) {
     const id = escapeHtml(item.id);
     const weekday = escapeHtml(item.weekdayName || (item.weekdays || [])
       .map((day) => WEEKDAY_NAMES[day - 1] || '').join('、'));
+    const derivatives = (item.derivatives || []).join('、');
+    const keywordText = derivatives ? `${item.keyword}（衍生：${derivatives}）` : item.keyword;
     return `
       <tr class="${item.enabled ? '' : 'disabled'}">
         <td class="cell-name"><span class="name">${name}</span></td>
         <td>${escapeHtml(item.type)}</td>
         <td class="mono">${weekday} ${escapeHtml(item.time)}</td>
-        <td class="mono ellipsis">${escapeHtml(item.keyword)}</td>
+        <td class="mono ellipsis" title="${escapeHtml(keywordText)}">${escapeHtml(keywordText)}</td>
         <td class="mono">${item.nextWindow ? escapeHtml(item.nextWindow) : '—'}</td>
         <td>${itemStatus(item)}</td>
         <td class="right actions-cell">
@@ -197,6 +199,7 @@ function startEdit(id) {
   setWeekdays(item.weekdays || [item.weekday] || [1]);
   el('field-time').value = item.time;
   el('field-suffix').value = item.suffix || '';
+  el('field-derivatives').value = (item.derivatives || []).join('、');
   el('field-enabled').checked = Boolean(item.enabled);
   el('form-title').textContent = '编辑条目';
   el('submit-btn').textContent = '保存修改';
@@ -270,6 +273,7 @@ el('item-form').addEventListener('submit', async (event) => {
     weekdays,
     time: el('field-time').value || '20:00',
     suffix: el('field-suffix').value.trim(),
+    derivatives: el('field-derivatives').value.trim(),
     enabled: el('field-enabled').checked,
   };
   if (editingId) payload.id = editingId;
