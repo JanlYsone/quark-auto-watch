@@ -1,0 +1,18 @@
+services:
+  cinema-watch:
+    build: .
+    image: cinema-watch-node:latest
+    container_name: cinema-watch-node
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      PORT: "8000"
+      TMPDIR: /data
+      # 夸克网盘 Cookie（与 get-danmu 共用同一份即可）
+      QUARK_COOKIE: "${QUARK_COOKIE}"
+      # 网盘操作目录（所有写入仅限此目录内）
+      CW_SCOPE_FOLDER: "${CW_SCOPE_FOLDER:-watching}"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data
